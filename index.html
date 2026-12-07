@@ -1,0 +1,552 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Simulasi GWi+ODPS dan A-GWi</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: laboratory instrument, factual, no praise; every number says where it comes from.
+   IDEA: an optical bench readout: each pipeline stage is a labelled plate on a steel panel.
+   PICTURE: the stage plates themselves (live edge maps, kernels, f0 maps) fill the first screen.
+   COLOUR and TYPE: steel panel, black ink, white plates, one alarm red for warnings; Inter Tight 600 + Inter.
+   LAYOUT: narrow control column left, wide plate grid right; stacks below 860px. */
+:root{color-scheme:light dark;--bg:light-dark(#d5dbe0,#16191c);--panel:light-dark(#e6eaee,#1f2327);--plate:light-dark(#fff,#0f1113);--ink:light-dark(#0b0d0f,#eef1f3);--mute:light-dark(#4b545c,#9aa5ae);--line:light-dark(#b9c1c8,#30363c);--red:#e8251a;--ok:light-dark(#0b0d0f,#eef1f3)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Inter Tight",Inter,sans-serif;font-weight:600;margin:0;text-wrap:balance}
+h1{font-size:clamp(26px,3.4vw,40px);line-height:1.05}h2{font-size:22px;margin:4px 0 12px}h3{font-size:15px}
+#themesw{position:fixed;top:10px;right:10px;z-index:50;display:flex;background:var(--plate);border:1px solid var(--ink);border-radius:22px;padding:3px;box-shadow:0 2px 8px rgba(0,0,0,.18)}
+#themesw button{border:0;background:none;color:var(--ink);font:600 14px Inter,sans-serif;padding:8px 14px;min-height:38px;border-radius:18px;cursor:pointer}
+#themesw button[aria-pressed=true]{background:var(--ink);color:var(--plate)}
+header{padding:58px max(3vw,14px) 12px;display:flex;flex-wrap:wrap;gap:10px 28px;align-items:end;justify-content:space-between}
+header p{margin:6px 0 0;color:var(--mute);max-width:72ch}
+#status{font-size:13px;color:var(--mute);display:flex;gap:10px;align-items:center}
+#bar{width:160px;height:6px;background:var(--line);border-radius:3px;overflow:hidden}#bar i{display:block;height:100%;width:0;background:var(--ink);transition:width .3s}
+nav{display:flex;gap:4px;padding:0 max(3vw,14px);overflow-x:auto;border-bottom:1px solid var(--line)}
+nav button{flex:none;border:0;background:none;color:var(--mute);font:500 15px Inter,sans-serif;padding:12px 14px;min-height:44px;cursor:pointer;border-bottom:3px solid transparent}
+nav button[aria-selected=true]{color:var(--ink);border-color:var(--ink)}
+.wrap{display:grid;grid-template-columns:300px minmax(0,1fr);gap:18px;padding:16px max(3vw,14px) 40px;max-width:1600px;margin:auto}
+aside{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:14px;align-self:start;position:sticky;top:10px;max-height:calc(100vh - 20px);overflow:auto}
+aside h3{margin:14px 0 6px}aside h3:first-child{margin-top:0}
+label{display:grid;grid-template-columns:1fr 92px;gap:8px;align-items:center;font-size:14px;margin:5px 0}
+label.ck{grid-template-columns:20px 1fr}
+input,select,button.b{font:inherit;font-size:16px;color:var(--ink);background:var(--plate);border:1px solid var(--line);border-radius:6px;padding:6px 8px;min-height:38px;width:100%}
+input[type=checkbox]{width:18px;min-height:18px}
+input[type=file]{font-size:13px;padding:4px}
+button.b{cursor:pointer;font-weight:600;min-height:44px}button.b.main{background:var(--ink);color:var(--plate);border-color:var(--ink)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--red);outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}.row button.b{width:auto;flex:1 1 auto;font-size:13px;min-height:36px;font-weight:500}
+.note{font-size:13px;color:var(--mute);margin:6px 0}
+.warn{border-left:3px solid var(--red);padding:6px 10px;background:var(--plate);font-size:14px;margin:8px 0}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
+.plate{background:var(--plate);border:1px solid var(--line);border-radius:8px;padding:8px}
+.plate canvas{width:100%;height:auto;display:block;image-rendering:pixelated;background:#888;cursor:crosshair}
+.plate .cap{font-size:13px;margin-top:6px}.plate .cap b{font-weight:600}.plate .cap span{color:var(--mute)}
+.mini{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+.wide{grid-column:1/-1}
+.stats{display:flex;flex-wrap:wrap;gap:8px 22px;margin:2px 0 14px}
+.stats div{font-size:13px;color:var(--mute)}.stats b{display:block;font:600 20px "Inter Tight",sans-serif;color:var(--ink)}
+table{border-collapse:collapse;width:100%;font-size:14px;background:var(--plate)}
+th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}th:first-child,td:first-child{text-align:left;white-space:normal}
+th{font-weight:600;font-size:13px}.scroll{overflow-x:auto}
+.fig{position:relative;min-height:320px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.hid{display:none!important}
+ol.fid li{margin:0 0 10px}code{font-size:13px;overflow-wrap:anywhere}
+table.nm td{white-space:normal;text-align:left;vertical-align:top}table.nm td:nth-child(3),table.nm td:nth-child(4){min-width:220px}table.nm th{text-align:left}
+.ref{margin:0 0 12px;font-size:14px;color:var(--mute)}.ref a{color:var(--ink);font-weight:600;text-underline-offset:3px}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;margin-top:6px}.legend i{display:inline-block;width:14px;height:3px;vertical-align:middle;margin-right:5px}
+@media(max-width:860px){.wrap{grid-template-columns:minmax(0,1fr)}aside{position:static;max-height:none}}
+@media(max-width:600px){table{font-size:13px}.grid{grid-template-columns:minmax(0,1fr)}.stack thead{display:none}.stack tr{display:grid;padding-block:8px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7.5em;text-align:start;white-space:normal}.stack td::before{content:attr(data-l);float:inline-start;width:7em;margin-inline-start:-7.5em;color:var(--mute)}.stack td:empty{display:none}}
+@media(prefers-reduced-motion:reduce){#bar i{transition:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header>
+  <div>
+    <h1>Simulasi GWi+ODPS dan A-GWi</h1>
+    <p>Kode Paper 1 (<code>revision_dsp/rev</code>) dan Paper 2 (<code>scripts/methods_v2.py</code>) yang diport ke numpy dan dijalankan di browser lewat Pyodide. Citra tidak dikirim ke server mana pun.</p>
+  </div>
+  <div id="status"><div id="bar"><i></i></div><span id="msg">Memuat Pyodide…</span></div>
+</header>
+<div id="themesw" role="group" aria-label="Mode tampilan"><button data-m="light" aria-pressed="false">Terang</button><button data-m="dark" aria-pressed="false">Gelap</button></div>
+<nav role="tablist">
+  <button role="tab" data-t="p1" aria-selected="true">Paper 1: GWi+ODPS</button>
+  <button role="tab" data-t="p2" aria-selected="false">Paper 2: A-GWi</button>
+  <button role="tab" data-t="ev" aria-selected="false">Per-image evaluation</button>
+  <button role="tab" data-t="tb" aria-selected="false">Reported results</button>
+  <button role="tab" data-t="nm" aria-selected="false">Nomenclature</button>
+  <button role="tab" data-t="fd" aria-selected="false">Code fidelity</button>
+</nav>
+<div class="wrap">
+<aside>
+  <h3>Input image</h3>
+  <label>Source<select id="src"><option value="scene">Synthetic scene + GT</option><option value="pattern">Test pattern: step, bar, ridge</option><option value="texture">Texture vs smooth</option><option value="tray">Synthetic grain tray (PTBM)</option><option value="jagung3">Photo: jagung3 + manual GT</option><option value="upload">Upload image</option></select></label>
+  <label id="seedL">Seed<input id="seed" type="number" value="1" min="0" step="1"></label>
+  <div id="tr" class="hid">
+    <label>Target grain count<input id="tn" type="number" value="110" min="10" max="200" step="10"></label>
+    <label>Contact crease shadow<input id="tsh" type="number" value="0.35" min="0" max="0.9" step="0.05"></label>
+    <label>GT<select id="tgt"><option value="all">silhouette + contact</option><option value="contact">contact only</option></select></label>
+    <p class="note">Port <code>synthetic_tray</code> dari <code>code/ptbm_v2.py</code> (paket 21 Okt), 480×360, hasil identik dengan aslinya untuk seed yang sama.</p>
+  </div>
+  <div id="jg" class="hid">
+    <label>GT<select id="jgt"><option value="final_boundary">manual: silhouette + contact</option><option value="final_contact">manual: contact only</option><option value="boundary">draft: silhouette + contact</option><option value="contact">draft: contact only</option></select></label>
+    <p class="note">Manual GT: polygon LabelMe, 1 annotator, 32 instance (7 Des 2026), dikoreksi dari draft otomatis tanpa Gabor/GWi/PTBM. Draft tetap tersedia untuk melihat sensitivitas terhadap GT.</p>
+  </div>
+  <div id="up" class="hid">
+    <label style="grid-template-columns:1fr">Image (JPG/PNG)<input id="fimg" type="file" accept="image/*"></label>
+    <label style="grid-template-columns:1fr">GT, optional (PNG, white = edge)<input id="fgt" type="file" accept="image/png"></label>
+    <label>Max side<select id="maxs"><option>481</option><option>640</option><option value="0">original</option></select></label>
+    <p class="note">GT diubah ukurannya dengan nearest neighbour lalu diambang 127.</p>
+  </div>
+  <div id="c1">
+    <h3>Paper 1 parameters</h3>
+    <div class="row"><button class="b" data-pre="p1final">R1 manuscript (k9 λ9)</button><button class="b" data-pre="p1ref">Reference (k5 λ4)</button><button class="b" data-pre="p1p2">Paper 2 GWi</button></div>
+    <label>Kernel size k<input id="k" type="number" value="9" min="3" max="21" step="2"></label>
+    <label>Wavelength λ<input id="lam" type="number" value="9" min="2" max="20" step="0.5"></label>
+    <label>σ/λ<input id="sr" type="number" value="0.56" min="0.2" max="1.2" step="0.02"></label>
+    <label>γ<input id="gamma" type="number" value="0.5" min="0.1" max="1.5" step="0.05"></label>
+    <label>Orientations N<input id="N" type="number" value="8" min="2" max="16" step="1"></label>
+    <label>ODPS distance d<input id="d" type="number" value="4.5" min="0.5" max="10" step="0.5"></label>
+    <label>ODPS sampling<select id="mode"><option value="nearest">nearest</option><option value="bilinear">bilinear</option></select></label>
+    <label>Out-of-image neighbours<select id="outside"><option value="zero">zero</option><option value="reflect">reflect-101</option></select></label>
+    <label>Gabor padding<select id="border"><option value="zero">zero</option><option value="reflect101">reflect-101</option><option value="reflect">reflect</option></select></label>
+    <label>HE<select id="he1"><option value="none" selected>no HE</option><option value="pil">PIL (Paper 1)</option><option value="cv2">OpenCV (Paper 2)</option></select></label>
+    <p class="note">Naskah Paper 1 memakai HE (PIL) untuk semua metode. Preset di atas menyalakannya kembali.</p>
+    <label>GWC real kernel<select id="dc"><option value="raw">raw</option><option value="zero">zero-DC</option></select></label>
+  </div>
+  <div id="c2" class="hid">
+    <h3>Paper 2 parameters</h3>
+    <div class="row"><button class="b" data-pre="p2final">Manuscript (Table 2)</button><button class="b" data-pre="p2cdf">ρ CDF (A13)</button><button class="b" data-pre="p2med">Centre at median (A14)</button></div>
+    <label>f<sub>min</sub><input id="f_min" type="number" value="0.05" min="0.01" max="0.5" step="0.01"></label>
+    <label>f<sub>max</sub><input id="f_max" type="number" value="0.45" min="0.05" max="0.5" step="0.01"></label>
+    <label>Sigmoid steepness k<sub>s</sub><input id="k_s" type="number" value="25" min="1" max="60" step="1"></label>
+    <label>Sigmoid centre ρ<sub>c</sub><input id="rho_c" type="number" value="0.5" min="0" max="1" step="0.01"></label>
+    <label>Kernel size<input id="ksize" type="number" value="7" min="3" max="15" step="2"></label>
+    <label>γ<input id="gamma2" type="number" value="0.5" min="0.1" max="1.5" step="0.05"></label>
+    <label>ρ transform<select id="rho_mode"><option value="none">none</option><option value="cdf">per-image CDF</option><option value="shuffle">shuffle (A7 control)</option></select></label>
+    <label>σ relation<select id="sigma_rel"><option value="paper">c = 0.1874 (manuscript)</option><option value="octave">1 octave (3c)</option></select></label>
+    <label class="ck"><input id="adapt_freq" type="checkbox" checked><span>Adaptive frequency</span></label>
+    <label class="ck"><input id="adapt_scale" type="checkbox" checked><span>Adaptive scale</span></label>
+    <label class="ck"><input id="l2" type="checkbox"><span>Kernel L2 normalisation (A11)</span></label>
+    <label>HE<select id="he2"><option value="none" selected>no HE</option><option value="cv2">OpenCV (Paper 2)</option><option value="pil">PIL (Paper 1)</option></select></label>
+    <p class="note">Naskah Paper 2 memakai HE (OpenCV) untuk semua metode. Preset "Manuscript (Table 2)" menyalakannya kembali.</p>
+  </div>
+  <div class="row" style="margin-top:14px"><button class="b main" id="run" disabled>Run</button></div>
+  <label class="ck"><input id="auto" type="checkbox" checked><span>Auto-run on parameter change</span></label>
+  <p class="note" id="timing"></p>
+</aside>
+
+<main>
+<section id="t-p1">
+  <p class="ref">Paper 1: GWi+ODPS, Digital Signal Processing, DSP-D-26-02462 (revised manuscript, under review). Kode: <a href="https://github.com/kukuhyudhistiro/gwi-odps" target="_blank" rel="noopener">github.com/kukuhyudhistiro/gwi-odps</a></p>
+  <div class="stats" id="s1"></div>
+  <div class="grid">
+    <div class="plate"><canvas id="c_rgb"></canvas><div class="cap"><b>1. Input</b> <span>RGB</span></div></div>
+    <div class="plate"><canvas id="c_gray"></canvas><div class="cap"><b>2. Grayscale</b> <span>BT.601, Eq. (1)</span></div></div>
+    <div class="plate"><canvas id="c_he"></canvas><div class="cap"><b>3. Histogram equalization</b> <span>Eq. (2)</span></div></div>
+    <div class="plate"><div class="mini" id="kb"></div><div class="cap"><b>4. Imaginary kernel bank</b> <span>θ = i·180°/N; biru negatif, merah positif. Baris bawah: GWC real kernel</span></div><div class="mini" id="kbr" style="margin-top:4px"></div></div>
+    <div class="plate"><div class="mini" id="rb"></div><div class="cap"><b>5. Response |R<sub>θ</sub>|</b> <span>Eq. (6), clipped di persentil 99,5</span></div></div>
+    <div class="plate"><canvas id="c_mag"></canvas><div class="cap"><b>6. GWi</b> <span>max<sub>θ</sub> |R<sub>θ</sub>|, Eq. (7)</span></div></div>
+    <div class="plate"><canvas id="c_idx"></canvas><div class="cap"><b>7. Orientation θ*</b> <span>argmax; warna = orientation index</span></div></div>
+    <div class="plate"><canvas id="c_odps"></canvas><div class="cap"><b>8. GWi+ODPS</b> <span>Eq. (10)–(11), min-max + 8 bit</span></div></div>
+    <div class="plate"><canvas id="c_gwc"></canvas><div class="cap"><b>Baseline: GWC</b> <span>kernel sama, √(R²<sub>real</sub>+R²<sub>imag</sub>)</span></div></div>
+  </div>
+</section>
+
+<section id="t-p2" class="hid">
+  <p class="ref">Paper 2: A-GWi, Journal Européen des Systèmes Automatisés 59(9), 2026, doi 10.18280/jesa.590906: <a href="https://www.iieta.org/journals/jesa/paper/10.18280/jesa.590906" target="_blank" rel="noopener">buka paper (IIETA)</a></p>
+  <div class="stats" id="s2"></div>
+  <div id="w2"></div>
+  <div class="grid">
+    <div class="plate"><canvas id="c_he2"></canvas><div class="cap"><b>1. Preprocessing</b> <span>grayscale + HE, Eq. (1)–(2)</span></div></div>
+    <div class="plate"><canvas id="c_rho" data-probe="1"></canvas><div class="cap"><b>2. Local gradient activity ρ<sub>L</sub></b> <span>Sobel 5×5, min-max, Gaussian 5×5, Eq. (3)–(6)</span></div></div>
+    <div class="plate"><canvas id="c_f0" data-probe="1"></canvas><div class="cap"><b>3. f<sub>0</sub> map</b> <span>sigmoid, Eq. (7); gelap = f<sub>min</sub>, terang = f<sub>max</sub></span></div></div>
+    <div class="plate"><canvas id="c_sig" data-probe="1"></canvas><div class="cap"><b>4. σ<sub>x</sub> map</b> <span>c/f<sub>0</sub>, Eq. (8); gelap = σ kecil</span></div></div>
+    <div class="plate"><div class="fig" id="hist" style="min-height:200px"></div><div class="cap"><b>5. f<sub>0</sub> histogram</b> <span>40 bin antara f<sub>min</sub> dan f<sub>max</sub></span></div></div>
+    <div class="plate"><div class="mini" id="kp" style="grid-template-columns:repeat(4,minmax(0,1fr))"></div><div class="cap"><b>6. Per-pixel kernel</b> <span id="kpcap">θ = 0; f<sub>0</sub> minimum, median, maksimum, dan piksel yang diklik</span></div></div>
+    <div class="plate"><canvas id="c_out" data-probe="1"></canvas><div class="cap"><b>7. A-GWi</b> <span>max<sub>o</sub> |R<sub>o</sub>|, Eq. (11)–(14)</span></div></div>
+    <div class="plate"><canvas id="c_st" data-probe="1"></canvas><div class="cap"><b>Ablation A12: static f<sub>min</sub></b> <span>f<sub>0</sub> = f<sub>min</sub>, σ = c/f<sub>min</sub> di semua piksel</span></div></div>
+    <div class="plate"><canvas id="c_diff" data-probe="1"></canvas><div class="cap"><b>|A-GWi − statis|</b> <span>diskalakan ke selisih maksimum</span></div></div>
+  </div>
+  <p class="note">Klik peta mana pun di tab ini untuk melihat f<sub>0</sub>, σ, dan kernel di piksel itu.</p>
+</section>
+
+<section id="t-ev" class="hid">
+  <h2>Per-image F-measure terhadap GT</h2>
+  <p class="note">Protokol <code>rev/evaluate.py</code>: min-max + 8-bit quantization, Guo-Hall thinning, greedy one-to-one matching dalam 0,0075 × diagonal. Pada satu citra, F terbaik setara OIS citra itu. ODS butuh seluruh dataset; angkanya ada di tab Reported results.</p>
+  <div class="row" style="max-width:520px"><select id="nthr" style="width:auto"><option value="99">99 thresholds (manuscript)</option><option value="49">49 thresholds</option><option value="25">25 thresholds</option></select><button class="b main" id="evrun" disabled style="width:auto">Evaluate</button></div>
+  <div class="grid" style="margin-top:10px">
+    <div class="plate"><canvas id="c_gt"></canvas><div class="cap"><b>GT</b> <span id="gtcap">hitam = edge</span></div></div>
+    <div class="plate" style="grid-column:span 2"><div class="fig" id="pr"></div><div class="legend" id="prleg"></div></div>
+  </div>
+  <div class="scroll" style="margin-top:12px"><table id="evt"><thead><tr><th>Method</th><th>Best F</th><th>P</th><th>R</th><th>Threshold</th><th>AP</th></tr></thead><tbody></tbody></table></div>
+</section>
+
+<section id="t-tb" class="hid">
+  <h2>Reported results (dari naskah, bukan hasil browser)</h2>
+  <h3 style="margin:8px 0">Paper 1 (DSP revision, test split): ODS / OIS / AP</h3>
+  <p class="note">Sumber: <code>gwi-odps/revision_dsp/results/test/summary.csv</code>. Gabor dengan zero padding, N = 8.</p>
+  <div class="scroll"><table class="stack" id="tb1"></table></div>
+  <h3 style="margin:18px 0 8px">Paper 2 (JESA 59(9), Table 5–6): ODS / OIS / AP</h3>
+  <p class="note">Sumber: naskah terbit dan <code>results/tables/main_results_ods_summary.csv</code>. GWi dan GWC di sini memakai k7 λ4 dengan padding reflect, berbeda dari Paper 1. "Canny" = Gaussian gradient magnitude, σ = 1,4.</p>
+  <div class="scroll"><table class="stack" id="tb2"></table></div>
+</section>
+
+<section id="t-nm" class="hid">
+  <h2>Nomenclature</h2>
+  <p class="note">Simbol dan istilah dari Paper 1 (naskah revisi DSP, 21 Nov 2026), Paper 2 (JESA 59(9), bagian Nomenclature), protokol evaluasi, dan PTBM (Paper 3, dari <code>code/ptbm_v2.py</code>; notasi masih draft). Istilah teknis dipertahankan dalam bahasa Inggris.</p>
+  <input id="nmq" type="search" placeholder="Cari simbol atau istilah" style="max-width:420px">
+  <div id="nmbody"></div>
+</section>
+
+<section id="t-fd" class="hid">
+  <h2>Code fidelity: numpy port vs kode repo</h2>
+  <ol class="fid">
+    <li>Port numpy dibandingkan dengan kode asli pada citra uji 161×241: HE (PIL dan OpenCV), GWi, GWC raw dan zero-DC, GWi+ODPS dengan zero padding identik (selisih 0). ρ<sub>L</sub> dan A-GWi (naskah, statis f<sub>min</sub>, CDF, acak, L2 + oktaf) selisih relatif ≤ 3×10<sup>−15</sup> dari loop Numba. Hitungan evaluasi 99 ambang identik dengan <code>rev/evaluate.py</code>.</li>
+    <li>Dengan padding reflect-101, 161 piksel mendapat θ* berbeda karena respons dua orientasi hampir sama (selisih ~10<sup>−15</sup>), sehingga ODPS sedikit berbeda dari OpenCV. Konfigurasi naskah Paper 1 memakai zero padding dan tidak terkena.</li>
+    <li>Loop Numba A-GWi memakai x sebagai offset baris dan y sebagai offset kolom. Himpunan orientasinya menjadi cerminan, tetapi maksimum atas 8 orientasi tidak berubah. Port mengikuti konvensi ini.</li>
+    <li>Norma L2 kernel A-GWi di f<sub>min</sub> = 3,010 dan di f<sub>max</sub> = 0,030, sama dengan naskah Paper 2. Massa envelope Gaussian kontinu di jendela 7×7 yang dihitung di sini (23% di f<sub>min</sub>, 100% di f<sub>max</sub>) tidak sama dengan 11% dan 88% di naskah; definisi di naskah perlu dicek.</li>
+    <li>Paper 1 memakai HE PIL, Paper 2 memakai <code>cv2.equalizeHist</code>; keduanya bisa berbeda satu tingkat abu-abu. Dekode JPEG di browser juga bisa berbeda sedikit dari PIL/OpenCV, jadi angka F di sini tidak akan sama persis dengan angka per citra di repo.</li>
+    <li>Citra biji-bijian sintetis memakai port <code>synthetic_tray</code> dari <code>code/ptbm_v2.py</code>. Untuk seed 1, 2, 7 dan dua setelan jumlah butir/bayangan, label, garis kontak, dan citra 8-bit identik dengan fungsi aslinya (OpenCV). Tahap PTBM (kanal even, operator T, watershed) belum ada di dashboard ini.</li>
+    <li>Foto jagung3: GT adalah draft otomatis tanpa operator Gabor (Otsu pada green channel untuk core, red channel untuk silhouette; EDT; h-maxima h = 1; watershed; expand_labels 6 px). Draft ini lalu dikoreksi manual di LabelMe (1 annotator, 32 instance); dashboard memakai GT manual sebagai default. Foreground IoU draft vs manual 0,959; F per metode berubah ≤ 0,026.</li>
+    <li>Runtime di browser (WebAssembly, satu thread, numpy) bukan angka paper. Angka runtime naskah diukur di Intel i5-14400.</li>
+  </ol>
+</section>
+</main>
+</div>
+
+<script src="https://cdn.jsdelivr.net/pyodide/v0.29.5/full/pyodide.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id);
+let py = null, app = null, busy = false, again = false, tab = 'p1', ready = false;
+const setMsg = (t, f) => { $('msg').textContent = t; if (f != null) $('bar').firstChild.style.width = (f * 100) + '%'; };
+const tick = () => new Promise(r => setTimeout(r, 20));
+
+// ---------- drawing
+const VIR = [[68,1,84],[59,82,139],[33,145,140],[94,201,98],[253,231,37]];
+function vir(t){t=Math.max(0,Math.min(1,t))*4;const i=Math.min(3,Math.floor(t)),f=t-i,a=VIR[i],b=VIR[i+1];return[a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f,a[2]+(b[2]-a[2])*f]}
+function hue(h){const f=(n,k=(n+h*6)%6)=>255*(1-Math.max(Math.min(k,4-k,1),0)*0.85);return[f(5),f(3),f(1)]}
+function buf(key){const p=app.OUT.get(key);const b=p.getBuffer('u8');const d=b.data.slice();b.release();p.destroy();return d}
+function draw(cv, key, h, w, mode, N){
+  const d = buf(key); cv.width = w; cv.height = h;
+  const ctx = cv.getContext('2d'), im = ctx.createImageData(w, h), o = im.data;
+  for (let i = 0; i < h * w; i++) {
+    let c;
+    if (mode === 'rgba') { o.set(d.subarray(i*4, i*4+4), i*4); continue; }
+    const v = d[i];
+    if (mode === 'vir') c = vir(v/255);
+    else if (mode === 'hue') c = hue(v / N);
+    else if (mode === 'div') { const t=(v-127.5)/127.5; c = t<0 ? [255*(1+t),255*(1+t),255] : [255,255*(1-t),255*(1-t)]; }
+    else c = [v, v, v];
+    o[i*4]=c[0]; o[i*4+1]=c[1]; o[i*4+2]=c[2]; o[i*4+3]=255;
+  }
+  ctx.putImageData(im, 0, 0);
+}
+function minis(el, n, cls){ if (el.children.length !== n) el.innerHTML = Array.from({length:n},()=>'<canvas class="'+cls+'"></canvas>').join(''); return [...el.children]; }
+
+// ---------- params
+const num = id => parseFloat($(id).value);
+function p1(){ return {k:num('k'),lam:num('lam'),sr:num('sr'),gamma:num('gamma'),N:Math.round(num('N')),d:num('d'),mode:$('mode').value,outside:$('outside').value,border:$('border').value,he:$('he1').value,dc:$('dc').value}; }
+function p2(){ return {f_min:num('f_min'),f_max:num('f_max'),k_s:num('k_s'),rho_c:num('rho_c'),ksize:Math.round(num('ksize')),gamma:num('gamma2'),rho_mode:$('rho_mode').value,sigma_rel:$('sigma_rel').value,adapt_freq:$('adapt_freq').checked,adapt_scale:$('adapt_scale').checked,l2:$('l2').checked,he:$('he2').value}; }
+const PRE = {
+  p1final:{k:9,lam:9,sr:0.56,gamma:0.5,N:8,d:4.5,mode:'nearest',outside:'zero',border:'zero',he1:'pil',dc:'raw'},
+  p1ref:{k:5,lam:4,sr:0.56,gamma:0.5,N:8,d:2,mode:'nearest',outside:'zero',border:'zero',he1:'pil',dc:'raw'},
+  p1p2:{k:7,lam:4,sr:0.56,gamma:0.5,N:8,d:2,mode:'nearest',outside:'zero',border:'reflect',he1:'cv2',dc:'raw'},
+  p2final:{f_min:0.05,f_max:0.45,k_s:25,rho_c:0.5,ksize:7,gamma2:0.5,rho_mode:'none',sigma_rel:'paper',adapt_freq:true,adapt_scale:true,l2:false,he2:'cv2'},
+  p2cdf:{rho_mode:'cdf'},
+  p2med:{rho_c:0.0906,k_s:8,rho_mode:'none'}
+};
+document.querySelectorAll('[data-pre]').forEach(b => b.addEventListener('click', () => {
+  for (const [k, v] of Object.entries(PRE[b.dataset.pre])) { const e = $(k); if (e.type === 'checkbox') e.checked = v; else e.value = v; }
+  schedule();
+}));
+
+// ---------- runs
+let H = 0, W = 0;
+const SAMPLES = {jagung3: {img: 'samples/jagung3.png', final_boundary: 'samples/jagung3_final_gt_boundary.png', final_contact: 'samples/jagung3_final_gt_contact.png', boundary: 'samples/jagung3_gt_boundary_DRAFT.png', contact: 'samples/jagung3_gt_contact_DRAFT.png'}};
+async function rgbaOf(url, w, h){
+  const bmp = await createImageBitmap(await (await fetch(url)).blob());
+  const c = document.createElement('canvas'); c.width = w || bmp.width; c.height = h || bmp.height;
+  const x = c.getContext('2d'); x.imageSmoothingEnabled = false; x.drawImage(bmp, 0, 0, c.width, c.height);
+  return {w: c.width, h: c.height, data: x.getImageData(0, 0, c.width, c.height).data};
+}
+async function loadInput(){
+  const s = $('src').value;
+  if (s === 'upload') return !!H;
+  if (s === 'jagung3') {
+    const S = SAMPLES.jagung3, im = await rgbaOf(S.img);
+    const r = JSON.parse(app.set_rgba(im.data, im.h, im.w)); H = r.h; W = r.w;
+    const c = $('c_rgb'); c.width = W; c.height = H; c.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(im.data), W, H), 0, 0);
+    const kind = $('jgt').value, g = await rgbaOf(S[kind], W, H), q = JSON.parse(app.set_gt(g.data, H, W));
+    const gc = $('c_gt'); gc.width = W; gc.height = H; const gd = new ImageData(new Uint8ClampedArray(g.data), W, H);
+    for (let i = 0; i < gd.data.length; i += 4) { const v = 255 - gd.data[i]; gd.data[i] = gd.data[i+1] = gd.data[i+2] = v; gd.data[i+3] = 255; }
+    gc.getContext('2d').putImageData(gd, 0, 0);
+    $('gtcap').textContent = `jagung3 ${kind.startsWith('final') ? 'manual GT (LabelMe, 1 annotator)' : 'draft GT (otomatis)'}, ${kind.endsWith('contact') ? 'contact only' : 'silhouette + contact'}: ${q.edge_px} edge pixels; hitam = edge.`;
+    return true;
+  }
+  const opt = JSON.stringify({n: Math.round(num('tn')), shadow: num('tsh'), gt: $('tgt').value});
+  const r = JSON.parse(app.synth(s, Math.round(num('seed')) || 0, 321, 481, opt)); H = r.h; W = r.w;
+  draw($('c_rgb'), 'rgb', H, W, 'rgba'); draw($('c_gt'), 'gt', H, W, 'gray');
+  $('gtcap').textContent = s === 'tray' ? `${r.n} grains, ${r.contact_px} contact-line pixels; GT: ${$('tgt').value === 'contact' ? 'contact only' : 'silhouette + contact'}; hitam = edge` : 'synthetic GT; hitam = edge'; return true;
+}
+async function runAll(){
+  if (!ready) return;
+  if (busy) { again = true; return; }
+  busy = true; $('run').disabled = true;
+  try {
+    setMsg('Menyiapkan citra…', 0.1); await tick();
+    if (!(await loadInput())) { setMsg('Unggah citra lebih dulu.', 0); return; }
+    const t0 = performance.now();
+    setMsg('Paper 1: Gabor filtering + ODPS…', 0.3); await tick();
+    const r1 = JSON.parse(app.run_p1(JSON.stringify(p1())));
+    const t1 = performance.now();
+    show1(r1);
+    setMsg('Paper 2: spatially varying convolution…', 0.65); await tick();
+    const r2 = JSON.parse(app.run_p2(JSON.stringify(p2())));
+    const t2 = performance.now();
+    show2(r2);
+    $('timing').textContent = `Waktu di browser: Paper 1 ${(t1-t0).toFixed(0)} ms, Paper 2 ${(t2-t1).toFixed(0)} ms (WebAssembly, bukan angka paper).`;
+    clearEval();
+    setMsg(`Selesai. Citra ${W}×${H}.`, 1);
+  } catch (e) { setMsg('Galat: ' + String(e.message || e).split('\n').slice(-2).join(' '), 0); console.error(e); }
+  finally { busy = false; $('run').disabled = false; if (again) { again = false; runAll(); } }
+}
+function stat(el, items){ el.innerHTML = items.map(([l, v]) => `<div><b>${v}</b>${l}</div>`).join(''); }
+function show1(r){
+  draw($('c_gray'), 'p1_gray', H, W, 'gray'); draw($('c_he'), 'p1_he', H, W, 'gray');
+  minis($('kb'), r.N, 'k').forEach((c, i) => draw(c, 'p1_k'+i, r.k, r.k, 'div'));
+  minis($('kbr'), r.N, 'k').forEach((c, i) => draw(c, 'p1_kr'+i, r.k, r.k, 'div'));
+  minis($('rb'), r.N, 'r').forEach((c, i) => draw(c, 'p1_r'+i, H, W, 'gray'));
+  draw($('c_mag'), 'p1_mag', H, W, 'gray'); draw($('c_idx'), 'p1_idx', H, W, 'hue', r.N);
+  draw($('c_odps'), 'p1_odps', H, W, 'gray'); draw($('c_gwc'), 'p1_gwc', H, W, 'gray');
+  stat($('s1'), [['MAC per pixel, GWi', r.mac_gwi], ['MAC per pixel, GWC', r.mac_gwc], ['σ (pixel)', r.sigma.toFixed(2)],
+    ['ODPS effective distance per θ', [...new Set(r.eff)].join(' · ')], ['pixels kept by ODPS', (100*r.kept).toFixed(1)+'%'], ['DC of real kernel, θ = 0', r.dc_real0.toFixed(2)]]);
+}
+function show2(r){
+  draw($('c_he2'), 'p2_he', H, W, 'gray'); draw($('c_rho'), 'p2_rho', H, W, 'vir');
+  draw($('c_f0'), 'p2_f0', H, W, 'vir'); draw($('c_sig'), 'p2_sig', H, W, 'vir');
+  draw($('c_out'), 'p2_out', H, W, 'gray'); draw($('c_st'), 'p2_static', H, W, 'gray'); draw($('c_diff'), 'p2_diff', H, W, 'gray');
+  const kc = minis($('kp'), 4, 'k');
+  ['min','med','max'].forEach((n, i) => draw(kc[i], 'p2_k'+n, r.ksize, r.ksize, 'div'));
+  kc[3].width = r.ksize; kc[3].height = r.ksize;
+  const K = r.kern;
+  stat($('s2'), [['pixels within 1% of f_min', (100*r.near_fmin).toFixed(1)+'%'], ['median ρ_L', r.rho_med.toFixed(3)], ['90th percentile ρ_L', r.rho_p90.toFixed(3)],
+    ['correlation A-GWi vs static f_min', isNaN(r.corr) ? '–' : r.corr.toFixed(3)],
+    ['σ_x at f0 min / max', K.min.sigma.toFixed(2)+' / '+K.max.sigma.toFixed(2)], ['envelope mass in 7×7 at f0 min', (100*K.min.mass).toFixed(0)+'%']]);
+  $('w2').innerHTML = r.near_fmin > 0.8 ? `<div class="warn">${(100*r.near_fmin).toFixed(1)}% piksel menerima f<sub>0</sub> dalam 1% dari f<sub>min</sub>, jadi A-GWi di citra ini hampir sama dengan kernel statis di f<sub>min</sub> (korelasi ${r.corr.toFixed(3)}). Naskah melaporkan 92,8% pada BSDS500.</div>` : '';
+  histo(r.hist);
+}
+function histo(h){
+  const s = $('hist'); const drawH = () => { const Wd = s.clientWidth, Hd = s.clientHeight, m = Math.max(...h, 1), bw = (Wd - 8) / h.length;
+    s.innerHTML = `<svg viewBox="0 0 ${Wd} ${Hd}">` + h.map((v, i) => { const bh = (Hd - 22) * v / m; return `<rect x="${4 + i*bw}" y="${Hd - 18 - bh}" width="${Math.max(bw - 1, 1)}" height="${bh}" fill="currentColor"/>`; }).join('') +
+      `<text x="4" y="${Hd - 4}" font-size="12" fill="currentColor">f_min</text><text x="${Wd - 4}" y="${Hd - 4}" font-size="12" text-anchor="end" fill="currentColor">f_max</text></svg>`; };
+  s._d = drawH; drawH(); if (!s._ro) { s._ro = new ResizeObserver(() => s._d && s._d()); s._ro.observe(s); }
+}
+document.querySelectorAll('[data-probe]').forEach(cv => cv.addEventListener('click', ev => {
+  if (!ready || !H) return;
+  const b = cv.getBoundingClientRect(), c = Math.floor((ev.clientX - b.left) / b.width * W), r = Math.floor((ev.clientY - b.top) / b.height * H);
+  const q = JSON.parse(app.probe(r, c)); const kc = $('kp').children[3];
+  draw(kc, 'p2_kprobe', kc.width, kc.width, 'div');
+  $('kpcap').textContent = `Piksel (baris ${r}, kolom ${c}): f0 = ${q.f0.toFixed(4)}, σx = ${q.sigma.toFixed(2)}, norma L2 = ${q.l2.toFixed(3)}. Tiga kernel pertama: f0 minimum, median, maksimum.`;
+}));
+
+// ---------- evaluation
+const MET = [['gwi','GWi (Paper 1)','var(--mute)'],['odps','GWi+ODPS','var(--ink)'],['gwc','GWC','var(--line)'],['agwi','A-GWi','var(--red)'],['static','Static f_min (A12)','#f08c84']];
+function clearEval(){ $('evt').tBodies[0].innerHTML = ''; $('pr').innerHTML = ''; $('prleg').innerHTML = ''; }
+$('evrun').addEventListener('click', async () => {
+  if (busy || !H) return; busy = true; $('evrun').disabled = true; clearEval();
+  const res = [];
+  try {
+    for (let i = 0; i < MET.length; i++) {
+      setMsg(`Evaluasi ${MET[i][1]}…`, i / MET.length); await tick();
+      const r = JSON.parse(app.eval_one(MET[i][0], parseInt($('nthr').value)));
+      if (r.skip) { setMsg('Tidak ada GT untuk citra ini.', 0); break; }
+      res.push([MET[i], r]);
+      $('evt').tBodies[0].insertAdjacentHTML('beforeend', `<tr><td>${MET[i][1]}</td><td>${r.best.toFixed(3)}</td><td>${r.Pb.toFixed(3)}</td><td>${r.Rb.toFixed(3)}</td><td>${r.t.toFixed(2)}</td><td>${r.ap.toFixed(3)}</td></tr>`);
+      prplot(res);
+    }
+    if (res.length) setMsg('Evaluasi selesai.', 1);
+  } catch (e) { setMsg('Galat evaluasi: ' + e, 0); console.error(e); }
+  finally { busy = false; $('evrun').disabled = false; }
+});
+function prplot(res){
+  const s = $('pr');
+  const d = () => { const Wd = s.clientWidth, Hd = s.clientHeight, L = 40, B = 30, pw = Wd - L - 10, ph = Hd - B - 10;
+    const X = r => L + r * pw, Y = p => 10 + (1 - p) * ph;
+    let g = `<svg viewBox="0 0 ${Wd} ${Hd}" font-size="12" fill="currentColor">`;
+    for (const t of [0, .5, 1]) g += `<line x1="${X(0)}" x2="${X(1)}" y1="${Y(t)}" y2="${Y(t)}" stroke="currentColor" stroke-opacity=".15"/><text x="${L-6}" y="${Y(t)+4}" text-anchor="end">${t}</text><text x="${X(t)}" y="${Hd-12}" text-anchor="middle">${t}</text>`;
+    g += `<text x="${X(.5)}" y="${Hd}" text-anchor="middle">Recall</text><text x="10" y="${Y(.5)}" transform="rotate(-90 10 ${Y(.5)})" text-anchor="middle">Precision</text>`;
+    for (const [m, r] of res) { const pts = r.R.map((x, i) => [x, r.P[i]]).filter(p => p[0] > 0 || p[1] > 0);
+      g += `<polyline fill="none" style="stroke:${m[2]}" stroke-width="2" points="${pts.map(p => X(p[0]).toFixed(1)+','+Y(p[1]).toFixed(1)).join(' ')}"/><circle cx="${X(r.Rb)}" cy="${Y(r.Pb)}" r="4" style="fill:${m[2]}"/>`; }
+    s.innerHTML = g + '</svg>'; };
+  d(); if (!s._ro) { s._ro = new ResizeObserver(() => s._d && s._d()); s._ro.observe(s); } s._d = d;
+  $('prleg').innerHTML = res.map(([m]) => `<span><i style="background:${m[2]}"></i>${m[1]}</span>`).join('');
+}
+
+// ---------- uploads
+async function readImg(file, maxSide, smooth){
+  const bmp = await createImageBitmap(file);
+  let w = bmp.width, h = bmp.height; const sc = maxSide && Math.max(w, h) > maxSide ? maxSide / Math.max(w, h) : 1;
+  w = Math.round(w * sc); h = Math.round(h * sc);
+  const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d');
+  x.imageSmoothingEnabled = smooth; x.drawImage(bmp, 0, 0, w, h);
+  return {w, h, data: x.getImageData(0, 0, w, h).data};
+}
+$('fimg').addEventListener('change', async () => {
+  const f = $('fimg').files[0]; if (!f || !ready) return;
+  const im = await readImg(f, parseInt($('maxs').value), true);
+  const r = JSON.parse(app.set_rgba(im.data, im.h, im.w)); H = r.h; W = r.w;
+  const c = $('c_rgb'); c.width = W; c.height = H; c.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(im.data), W, H), 0, 0);
+  $('c_gt').width = 1; $('gtcap').textContent = 'belum ada GT'; if ($('fgt').files[0]) await loadGt(); runAll();
+});
+async function loadGt(){
+  const f = $('fgt').files[0]; if (!f || !H) return;
+  const bmp = await createImageBitmap(f); const c = document.createElement('canvas'); c.width = W; c.height = H;
+  const x = c.getContext('2d'); x.imageSmoothingEnabled = false; x.drawImage(bmp, 0, 0, W, H);
+  const r = JSON.parse(app.set_gt(x.getImageData(0, 0, W, H).data, H, W));
+  if (r.error) { setMsg(r.error, 0); return; }
+  const g = $('c_gt'); g.width = W; g.height = H; const gx = g.getContext('2d'); gx.filter = 'invert(1)'; gx.drawImage(c, 0, 0);
+  $('gtcap').textContent = `uploaded GT: ${r.edge_px} edge pixels`;
+}
+$('fgt').addEventListener('change', () => loadGt());
+
+// ---------- theme (light / dark switch, top right)
+const sysDark = () => window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches;
+function applyTheme(t){ document.documentElement.dataset.theme = t;
+  document.querySelectorAll('#themesw button').forEach(b => b.setAttribute('aria-pressed', b.dataset.m === t));
+  try { localStorage.setItem('gwi-theme', t); } catch (e) {} }
+let t0 = null; try { t0 = localStorage.getItem('gwi-theme'); } catch (e) {}
+const vt = document.documentElement.dataset.theme;
+applyTheme(t0 === 'light' || t0 === 'dark' ? t0 : (vt === 'light' || vt === 'dark' ? vt : (sysDark() ? 'dark' : 'light')));
+document.querySelectorAll('#themesw button').forEach(b => b.addEventListener('click', () => applyTheme(b.dataset.m)));
+
+// ---------- UI wiring
+let tmr = 0;
+function schedule(){ if ($('auto').checked) { clearTimeout(tmr); tmr = setTimeout(runAll, 350); } }
+document.querySelectorAll('aside input:not([type=file]), aside select').forEach(e => e.addEventListener('change', schedule));
+$('src').addEventListener('change', () => { const v = $('src').value, u = v === 'upload'; $('up').classList.toggle('hid', !u); $('tr').classList.toggle('hid', v !== 'tray'); $('jg').classList.toggle('hid', v !== 'jagung3'); $('seedL').classList.toggle('hid', u); if (u) H = 0; });
+$('run').addEventListener('click', runAll);
+function setTab(t){ tab = t;
+  document.querySelectorAll('nav button').forEach(b => b.setAttribute('aria-selected', b.dataset.t === t));
+  ['p1','p2','ev','tb','nm','fd'].forEach(k => $('t-'+k).classList.toggle('hid', k !== t));
+  $('c1').classList.toggle('hid', t === 'p2'); $('c2').classList.toggle('hid', t !== 'p2');
+  try { history.replaceState(null, '', '#' + t); } catch (e) {}
+}
+document.querySelectorAll('nav button').forEach(b => b.addEventListener('click', () => setTab(b.dataset.t)));
+if (['p1','p2','ev','tb','nm','fd'].includes(location.hash.slice(1))) setTab(location.hash.slice(1));
+
+// ---------- nomenclature
+const NM = [
+ ['Abbreviations', [
+  ['GWi','–','Imaginary-only Gabor wavelet','Gabor yang hanya memakai komponen imajiner (sinus, odd). Satu konvolusi per orientasi; merespons step edge, tidak merespons daerah rata.','P1, P2'],
+  ['GWC','–','Gabor wavelet complex','Pasangan real (cos) dan imajiner (sin); magnitudo √(R²<sub>real</sub>+R²<sub>imag</sub>). 2N konvolusi.','P1, P2'],
+  ['ODPS','–','Orientation-aware Double-Peak Suppression','Non-maximum suppression sepanjang normal θ* pada jarak d; piksel dipertahankan bila tidak lebih kecil dari kedua tetangganya.','P1'],
+  ['A-GWi','–','Adaptive Imaginary Gabor Wavelet','GWi dengan f<sub>0</sub> dan σ yang dihitung per piksel dari ρ<sub>L</sub> lewat sigmoid.','P2'],
+  ['PTBM','–','Phase-Typed Boundary Map','Peta batas yang membedakan step edge (kanal odd) dari valley/contact line antarbutir (kanal even zero-DC).','P3 (proposal)'],
+  ['SVC','–','Spatially varying convolution','Konvolusi dengan kernel yang berbeda di tiap piksel; inti A-GWi.','P2'],
+  ['HE','–','Histogram equalization','Pemerataan histogram 8-bit sebelum normalisasi ke [0, 1]. P1 memakai PIL, P2 memakai OpenCV.','P1, P2'],
+  ['NMS','–','Non-maximum suppression','Penipisan respons ke puncak lokal sepanjang arah gradien/normal.','umum'],
+  ['MAC','–','Multiply-accumulate operation','Satuan biaya konvolusi; GWi k9 N8 = 648 MAC/pixel, GWC = 1296.','P1'],
+  ['DC, zero-DC','–','Zero-frequency (mean) component of a kernel','Kernel real Gabor tidak berjumlah nol (DC ≠ 0) sehingga merespons kecerahan rata; zero-DC = rata-rata kernel dikurangkan.','P1'],
+  ['ODS','–','Optimal dataset scale F-measure','F terbaik pada satu threshold yang sama untuk seluruh dataset.','P1, P2'],
+  ['OIS','–','Optimal image scale F-measure','F dari counts yang dijumlahkan pada threshold terbaik tiap citra.','P1, P2'],
+  ['AP','–','Average precision','Luas di bawah precision–recall curve tingkat dataset (precision dibuat monoton).','P1, P2'],
+  ['GT','–','Ground truth','Anotasi batas oleh manusia; BSDS500 punya 5–6 annotator per citra.','umum'],
+  ['BSDS500, BIPED v2, UDED','–','Berkeley Segmentation Dataset 500; Barcelona Images for Perceptual Edge Detection v2; Unified Dataset for Edge Detection','Tiga benchmark edge detection yang dipakai P1 (P2: BSDS500 dan UDED).','P1, P2'],
+  ['EDT','–','Euclidean distance transform','Jarak tiap piksel foreground ke background terdekat; dasar estimasi radius butir dan marker watershed.','P3 (proposal)']]],
+ ['Paper 1: GWi+ODPS (symbols)', [
+  ['I<sub>norm</sub>','–','Normalized grayscale image, HE / 255','Masukan semua filter, rentang 0–1 (Eq. 2).','P1'],
+  ['g<sub>θ</sub>(x, y)','–','Imaginary Gabor kernel at orientation θ','Envelope Gaussian × sin(2πx′/λ) (Eq. 3); tidak dinormalisasi.','P1'],
+  ['x′, y′','px','Coordinates rotated by θ','Eq. 4–5; x = kolom, y = baris; θ adalah normal dari edge yang dideteksi.','P1'],
+  ['k','px','Kernel size','Final 9 (referensi 5); grid −⌊k/2⌋ … ⌊k/2⌋.','P1'],
+  ['λ','px','Carrier wavelength','Final 9 (referensi 4).','P1'],
+  ['σ','px','Gaussian scale, σ = 0.56λ','5,04 pada λ = 9.','P1'],
+  ['γ','–','Aspect ratio of the Gaussian envelope','0,5.','P1, P2'],
+  ['N, θ<sub>i</sub>','–, rad','Number of orientations; θ<sub>i</sub> = i·180°/N','N = 8, jarak 22,5°.','P1, P2'],
+  ['R<sub>θ</sub>, M<sub>θ</sub>','–','Response map and its absolute value','R<sub>θ</sub> = I<sub>norm</sub> ⊛ g<sub>θ</sub> (Eq. 6), M<sub>θ</sub> = |R<sub>θ</sub>| (Eq. 7).','P1'],
+  ['E(p), θ*(p)','–','Pooled magnitude and its argmax orientation','E = max<sub>θ</sub> M<sub>θ</sub> (Eq. 8); θ* memberi arah perbandingan ODPS (Eq. 9).','P1'],
+  ['n(p)','–','Unit normal (cos θ*, sin θ*)','Eq. 10.','P1'],
+  ['d','px','ODPS comparison distance, d = λ/2','4,5 (referensi 2). Offset dibulatkan ke piksel terdekat sehingga jarak efektif bergantung θ.','P1'],
+  ['E<sub>ODPS</sub>','–','ODPS output map','E(p) bila E(p) ≥ kedua tetangga, selain itu 0 (Eq. 11).','P1'],
+  ['r<sub>c</sub>','–','Half-width to wavelength ratio, ⌊k/2⌋/λ','Menentukan apakah side sample kernel memberi puncak ganda; r<sub>c</sub> > 0,5 → dua maksimum.','P1']]],
+ ['Paper 2: A-GWi (symbols, per JESA Nomenclature)', [
+  ['ρ<sub>L</sub>','–','Local gradient activity estimate, range 0–1','Sobel 5×5 → magnitudo → min-max → Gaussian 5×5 (Eq. 3–6). Lebih mengikuti kontras lokal daripada kepadatan batas.','P2'],
+  ['E<sub>grad</sub>; G<sub>x</sub>, G<sub>y</sub>','–','Gradient energy; Sobel gradient components','Eq. 3–5.','P2'],
+  ['f<sub>0,adapt</sub>','cycles/px','Per-pixel adaptive centre frequency','f<sub>min</sub> + (f<sub>max</sub> − f<sub>min</sub>)·S(k<sub>s</sub>(ρ<sub>L</sub> − ρ<sub>c</sub>)) (Eq. 7).','P2'],
+  ['f<sub>min</sub>, f<sub>max</sub>','cycles/px','Lower and upper bound of the adaptive frequency','0,05 dan 0,45.','P2'],
+  ['k<sub>s</sub>, ρ<sub>c</sub>','–','Sigmoid steepness and centre','25 dan 0,5. Karena median ρ<sub>L</sub> BSDS500 = 0,091, sebagian besar piksel jatuh di f<sub>min</sub>.','P2'],
+  ['S(z)','–','Logistic function 1/(1 + e<sup>−z</sup>)','','P2'],
+  ['σ<sub>adapt</sub>, c','px, –','Per-pixel Gaussian scale, σ = c/f<sub>0</sub>; c = √(ln2/2)/π = 0,1874','Eq. 8; tanpa faktor 3 dari relasi bandwidth 1 oktaf.','P2'],
+  ['σ<sub>x</sub>, σ<sub>y</sub>','px','Gaussian scale along the two kernel axes, σ<sub>y</sub> = σ<sub>x</sub>/γ','Eq. 9.','P2'],
+  ['ψ<sub>imag</sub>(m, n); m, n; m′, n′','–, px','Per-pixel imaginary kernel; sample indices in −3…3; rotated indices','Eq. 10.','P2'],
+  ['R<sub>o</sub>, M<sub>o</sub>, θ<sub>o</sub>, o','–, rad','Response, absolute response, angle and index of orientation o','Eq. 11–12.','P2'],
+  ['E<sub>AGWi</sub>, E<sub>norm</sub>','–','Edge magnitude map; per-image min-max normalised map','Eq. 13–14.','P2'],
+  ['I, I<sub>gray</sub>, H, W, u, v','–, px','Input image, grayscale image, image size, pixel coordinates','','P2'],
+  ['F<sub>s</sub>, M<sub>s</sub>','–','Stratum F-measure; binary mask of activity stratum s','Stratified evaluation berdasarkan tertile ρ<sub>L</sub>.','P2'],
+  ['L<sub>err</sub>, W<sub>edge</sub>','px, –','Localisation error; edge width','Error metrics (Section 5).','P2'],
+  ['ψ','rad','Phase offset of the Gabor kernel','0.','P2']]],
+ ['Evaluation protocol (Berkeley)', [
+  ['t','–','Threshold','99 nilai, 0,01 … 0,99, pada peta yang dinormalisasi min-max dan dikuantisasi 8-bit.','P1, P2'],
+  ['τ','px','Matching tolerance','0,0075 × diagonal citra (4,34 px pada 321×481).','P1, P2'],
+  ['cntP, sumP','–','Matched / total predicted pixels','Prediksi benar bila cocok dengan minimal satu annotator.','P1, P2'],
+  ['cntR, sumR','–','Matched / total ground-truth pixels','Dijumlahkan atas semua annotator.','P1, P2'],
+  ['P, R, F','–','Precision, recall, F-measure','F = 2PR/(P + R).','P1, P2'],
+  ['Thinning','–','Morphological thinning (Guo-Hall, scikit-image)','Diterapkan pada prediksi biner dan GT sebelum matching.','P1, P2'],
+  ['Greedy matching','–','One-to-one assignment by increasing distance','Pasangan prediksi–GT dalam τ diproses dari jarak terkecil.','P1, P2']]],
+ ['PTBM (Paper 3, from code/ptbm_v2.py; draft notation)', [
+  ['Ω<sub>fg</sub>, ∂Ω<sub>fg</sub>','–','Foreground mask (Otsu + open/close); its boundary band','Algorithm 2.','P3'],
+  ['D','px','EDT of Ω<sub>fg</sub>','Algorithm 3.','P3'],
+  ['r','px','Grain radius, median of D at local peaks','Operator A; menentukan skala λ = clip(r/4, 4, 32), σ = 0,45λ, σ<sub>t</sub> = r/12.','P3'],
+  ['E<sub>o</sub>','–','Odd energy, max<sub>θ</sub> |R<sub>o</sub>|','Kanal odd (step).','P3'],
+  ['R<sup>e</sup><sub>min</sub>','–','Minimum even (zero-DC) response over θ','Kanal even; negatif pada valley/contact crease.','P3'],
+  ['V','–','Valley strength, max(0, −R<sup>e</sup><sub>min</sub>)','Bukti kontak antarbutir.','P3'],
+  ['C, C<sub>cc</sub>','–','Interior candidates {D ≥ 2}; candidates near concave silhouette points','Algorithm 5 dan 8 (cascade).','P3'],
+  ['κ, τ<sub>v</sub>, e<sub>ref</sub>','–','Valley/step ratio, valley threshold, reference edge energy','S = C ∧ V > κE<sub>o</sub> ∧ V > τ<sub>v</sub>e<sub>ref</sub>; default κ = 1,0, τ<sub>v</sub> = 0,5.','P3'],
+  ['ℓ, d<sub>b</sub>','× r','Minimum branch length; max endpoint distance to the silhouette','Validasi contact line (operator T); default 0,5 dan 0,35.','P3'],
+  ['K','–','Validated contact lines','Masukan pemisah watershed.','P3'],
+  ['m<sub>d</sub>, p<sub>t</sub>','× r','Minimum marker distance; marker threshold','Algorithm 6; default 0,7 dan 0,35.','P3'],
+  ['L, N̂','–','Watershed instance labels; grain count','N̂ = jumlah L<sub>i</sub> dengan luas ≥ 0,15πr².','P3'],
+  ['c','–','Interior fraction |C|/HW','Dasar model biaya cascade (RQ4).','P3']]]
+];
+function renderNM(){
+  const q = ($('nmq').value || '').toLowerCase();
+  $('nmbody').innerHTML = NM.map(([g, rows]) => { const rs = rows.filter(r => !q || r.join(' ').replace(/<[^>]+>/g, '').toLowerCase().includes(q));
+    return rs.length ? `<h3 style="margin:18px 0 8px">${g}</h3><div class="scroll"><table class="stack nm"><thead><tr><th>Symbol / term</th><th>Unit</th><th>Definition</th><th>Penjelasan</th><th>Source</th></tr></thead><tbody>` +
+      rs.map(r => `<tr><td><b>${r[0]}</b></td><td>${r[1]}</td><td>${r[2]}</td><td>${r[3]}</td><td>${r[4]}</td></tr>`).join('') + '</tbody></table></div>' : ''; }).join('') || '<p class="note">Tidak ada yang cocok.</p>';
+}
+$('nmq').addEventListener('input', renderNM); renderNM();
+
+// ---------- paper tables
+const T1 = [['GWi (k9 λ9)',[.4998,.5362,.3739],[.6202,.6676,.5808],[.6476,.6949,.5508]],['GWi+ODPS (k9 λ9, d 4,5)',[.512,.542,.397],[.6281,.6695,.5922],[.6451,.69,.5524]],
+ ['GWC raw (k9 λ9)',[.3176,.3815,.1492],[.4111,.4836,.2318],[.3753,.4374,.1813]],['GWC zero-DC (k9 λ9)',[.4836,.5218,.3074],[.5811,.6256,.4758],[.5634,.6078,.3864]],
+ ['GWi+ODPS reference (k5 λ4, d 2)',[.4696,.5042,.386],[.5744,.6309,.5371],[.6449,.716,.6097]],['Gaussian gradient magnitude σ 1.4',[.5334,.563,.492],[.6407,.6874,.6845],[.6734,.7296,.6784]],
+ ['Sobel',[.4643,.5037,.4058],[.5844,.6372,.6096],[.639,.7141,.6405]],['Phase congruency',[.5089,.5213,.4499],[.5004,.5384,.457],[.5853,.6534,.5199]]];
+const T2 = [['Canny (gradient magnitude)',[.533,.562,.493],[.670,.729,.680]],['Sobel',[.464,.503,.406],[.637,.713,.647]],['Phase congruency',[.524,.542,.417],[.568,.619,.432]],
+ ['GWC (k7 λ4)',[.397,.465,.277],[.507,.586,.366]],['GWi (k7 λ4)',[.417,.471,.320],[.580,.657,.532]],['A-GWi',[.534,.566,.485],[.668,.724,.653]]];
+const f3 = a => a.map(v => v.toFixed(3)).join(' / ');
+$('tb1').innerHTML = '<thead><tr><th>Method</th><th>BSDS500 (200)</th><th>BIPED v2 (50)</th><th>UDED (30)</th></tr></thead><tbody>' + T1.map(r => `<tr><td>${r[0]}</td><td>${f3(r[1])}</td><td>${f3(r[2])}</td><td>${f3(r[3])}</td></tr>`).join('') + '</tbody>';
+$('tb2').innerHTML = '<thead><tr><th>Method</th><th>BSDS500 (200)</th><th>UDED (30)</th></tr></thead><tbody>' + T2.map(r => `<tr><td>${r[0]}</td><td>${f3(r[1])}</td><td>${f3(r[2])}</td></tr>`).join('') + '</tbody>';
+
+// ---------- boot
+(async () => {
+  try {
+    if (typeof loadPyodide !== 'function') throw new Error('Pyodide tidak termuat dari CDN');
+    setMsg('Memuat Pyodide (sekitar 10 MB)…', 0.1);
+    py = await loadPyodide();
+    setMsg('Memuat numpy…', 0.45); await py.loadPackage('numpy');
+    setMsg('Memuat kode metode…', 0.75);
+    for (const f of ['core.py', 'app.py']) { const t = await (await fetch(f)).text(); py.FS.writeFile(f, t); }
+    py.runPython('import sys; sys.path.insert(0, ".")');
+    app = py.pyimport('app'); ready = true; $('run').disabled = false; $('evrun').disabled = false;
+    await runAll();
+  } catch (e) { setMsg('Gagal memuat: ' + (e.message || e), 0); console.error(e); }
+})();
+}
+</script>
+</body>
+</html>

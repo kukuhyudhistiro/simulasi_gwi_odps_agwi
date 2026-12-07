@@ -23,7 +23,7 @@ h1{font-size:clamp(26px,3.4vw,40px);line-height:1.05}h2{font-size:22px;margin:4p
 #themesw button[aria-pressed=true]{background:var(--ink);color:var(--plate)}
 header{padding:58px max(3vw,14px) 12px;display:flex;flex-wrap:wrap;gap:10px 28px;align-items:end;justify-content:space-between}
 header p{margin:6px 0 0;color:var(--mute);max-width:72ch}
-header .ref{margin:6px 0 0;max-width:72ch}header .ref li{margin:2px 0}
+.intro{margin:4px max(3vw,14px) 14px;padding:14px 18px;background:var(--panel);border:1px solid var(--line);border-radius:8px}.intro p{margin:0 0 8px;max-width:none}.intro .ref{margin:0;max-width:none}.intro .ref:last-child{margin-top:6px}.intro .ref li{margin:2px 0}
 #status{font-size:13px;color:var(--mute);display:flex;gap:10px;align-items:center}
 #bar{width:160px;height:6px;background:var(--line);border-radius:3px;overflow:hidden}#bar i{display:block;height:100%;width:0;background:var(--ink);transition:width .3s}
 nav{display:flex;gap:4px;padding:0 max(3vw,14px);overflow-x:auto;border-bottom:1px solid var(--line)}
@@ -69,15 +69,17 @@ table.nm td{white-space:normal;text-align:left;vertical-align:top}table.nm td:nt
 <header>
   <div>
     <h1>Simulasi GWi+ODPS dan A-GWi</h1>
-    <p>Web ini mensimulasikan metode Paper 1 dan Paper 2 sebagai dua tahap awal roadmap disertasi KG-Wavelet yang saling menyambung. Paper 1 (GWi+ODPS) menetapkan komponen imajiner (odd) Gabor dengan ODPS sebagai operator boundary dasar. Paper 2 (A-GWi) memakai GWi yang sama, lalu memilih frekuensi dan scale per piksel dari local gradient activity &rho;<sub>L</sub>. Synthetic grain tray dan foto jagung3 menyiapkan tahap berikutnya, Paper 3 (PTBM), untuk butir jagung yang bersentuhan.</p>
+  </div>
+  <div id="status"><div id="bar"><i></i></div><span id="msg">Memuat Pyodide…</span></div>
+</header>
+<section class="intro" aria-label="Tentang dashboard">
+    <p>Web ini mensimulasikan metode Paper 1 dan Paper 2 sebagai dua tahap awal roadmap disertasi KG-Wavelet yang saling berkesinambungan. Paper 1 (GWi+ODPS) menetapkan komponen imajiner (odd) Gabor dengan ODPS sebagai operator boundary dasar. Paper 2 (A-GWi) memakai GWi yang sama, lalu memilih frekuensi dan scale per piksel dari local gradient activity &rho;<sub>L</sub>. Synthetic grain tray dan foto jagung3 menyiapkan tahap berikutnya, rencana Paper 3 (Phase-Type Boundary Map), untuk butir jagung yang bersentuhan.</p>
     <ul class="ref">
       <li>Paper 1: GWi+ODPS, Digital Signal Processing, DSP-D-26-02462 (revised manuscript, under review). <a href="https://github.com/kukuhyudhistiro/gwi-odps" target="_blank" rel="noopener">kode (gwi-odps)</a></li>
       <li>Paper 2: A-GWi, Journal Européen des Systèmes Automatisés 59(9), 2026, doi 10.18280/jesa.590906: <a href="https://www.iieta.org/journals/jesa/paper/10.18280/jesa.590906" target="_blank" rel="noopener">paper (IIETA)</a> · <a href="https://github.com/kukuhyudhistiro/localgradientactivity-" target="_blank" rel="noopener">kode (localgradientactivity-)</a></li>
     </ul>
     <p class="ref">Semua komputasi berjalan di browser lewat Pyodide (port numpy dari <code>revision_dsp/rev</code> dan <code>scripts/methods_v2.py</code>); citra tidak dikirim ke server mana pun.</p>
-  </div>
-  <div id="status"><div id="bar"><i></i></div><span id="msg">Memuat Pyodide…</span></div>
-</header>
+</section>
 <div id="themesw" role="group" aria-label="Mode tampilan"><button data-m="light" aria-pressed="false">Terang</button><button data-m="dark" aria-pressed="false">Gelap</button></div>
 <nav role="tablist">
   <button role="tab" data-t="p1" aria-selected="true">Paper 1: GWi+ODPS</button>

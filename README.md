@@ -25,5 +25,3 @@ Default HE adalah *no HE*; preset "Manuscript" menyalakan HE seperti protokol na
 | jagung3_gt/ | Pembuatan GT jagung3: draft otomatis (`make_gt.py`), anotasi LabelMe final, konversi poligon ke peta boundary/contact (`polygons_to_gt.py`); lihat `README_GT.md` |
 
 Hasil uji (CPython): selisih ≤ 3e-15 untuk GWi, GWC, ODPS (zero padding), rho_L, A-GWi dan ablasinya; hitungan evaluasi 99 threshold identik dengan `rev/evaluate.py`.
-
-Catatan: GT jagung3 dibuat oleh satu annotator; belum ada uji kesepakatan antar-annotator.

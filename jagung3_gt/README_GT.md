@@ -9,7 +9,7 @@ Status: draft otomatis, 7 Des 2026. Belum boleh dipakai sebagai GT di paper sebe
 3. Instance: watershed(−EDT) dari marker di dalam core, lalu `expand_labels` 6 px ke dalam silhouette (Otsu red channel ∪ core) agar rim oranye ikut.
 4. GT: `boundary` = semua perubahan label (silhouette + contact), `contact` = perubahan label antara dua butir.
 
-Hasil: 32 instance, 5910 boundary px, 916 contact px. Hitungan visual saya sekitar 33; cek ulang jumlah butir.
+Hasil draft: 32 instance, 5910 boundary px, 916 contact px.
 
 ## Kelemahan yang perlu dikoreksi
 - Silhouette sedikit di dalam rim oranye gelap pada beberapa butir (threshold red channel).
@@ -37,7 +37,7 @@ Uji round-trip draft: 32 instance, kesesuaian foreground 98,9% dengan label map 
 Dengan GT "contact only", F-measure peta edge penuh rendah (GWi+ODPS 0,156; A-GWi 0,144) karena edge silhouette dihitung sebagai false positive. Untuk PTBM, ukur recall contact atau batasi evaluasi ke interior mask (misal C = {D ≥ 2}), bukan F terhadap semua edge.
 
 ## Update 7 Des 2026: GT manual
-Polygon dikoreksi pengguna di LabelMe (`jagung3.json`, salinan `jagung3_final_labelme.json`), 1 annotator, 32 instance.
+Polygon dikoreksi manual di LabelMe (`jagung3.json`, salinan `jagung3_final_labelme.json`), 1 annotator, 32 instance.
 `python polygons_to_gt.py jagung3_final_labelme.json jagung3_final` → `jagung3_final_labels.png`, `jagung3_final_gt_boundary.png` (6011 px), `jagung3_final_gt_contact.png` (872 px).
 Draft vs manual: foreground IoU 0,959; median IoU per instance 0,96 (1 instance < 0,8).
 F terbaik (99 threshold), draft → manual, silhouette + contact: GWi 0,662→0,685; GWi+ODPS 0,666→0,685; GWC 0,284→0,286; A-GWi 0,652→0,669; static f_min 0,704→0,730. Contact only: semua turun 0,007–0,014 (0,09–0,15).
